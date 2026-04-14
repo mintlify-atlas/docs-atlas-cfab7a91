@@ -1,0 +1,69 @@
+---
+title: "darwin.skill: Autonomous Skill Evolution for AI Agents"
+description: "darwin.skill evaluates structure and real output quality, applies hill-climbing loops, and uses a git ratchet to keep only measurable improvements."
+---
+
+darwin.skill treats your SKILL.md collection the way researchers treat model training: run controlled experiments, measure outcomes objectively, keep only what demonstrably improves the result. As skill collections scale past ten or twenty files, hand-reviewing each one becomes impractical — and purely structural review misses the most important question: does the skill actually produce better output?
+
+<Note>
+  darwin.skill is directly inspired by Andrej Karpathy's [autoresearch](https://github.com/karpathy/autoresearch), which applies autonomous experiment loops to code generation. The core mechanic is identical: write the goals and constraints once, let an agent generate and test changes indefinitely, keep only what measurably improves the objective.
+</Note>
+
+## What darwin.skill is
+
+darwin.skill is an autonomous optimizer for AI agent skills — the SKILL.md files that give agents structured guidance for specific tasks. It runs a hill-climbing experiment loop: evaluate a skill, propose a targeted improvement, test the result with real prompts, and keep or revert the change based on whether the score went up.
+
+The problem it solves is not just formatting. A skill can have perfect frontmatter, numbered steps, and valid file paths, and still produce worse output than no skill at all. Traditional skill review — checking structure, checking syntax — cannot catch this. darwin.skill catches it by running the skill against test prompts and comparing results to a no-skill baseline.
+
+## From autoresearch to skill optimization
+
+Karpathy's autoresearch defines the pattern: a `program.md` sets the evaluation criteria, `train.py` is the asset being optimized, `val_bpb` is the quantifiable objective, and a git ratchet ensures only improving commits survive. darwin.skill maps this directly onto skill optimization:
+
+| autoresearch concept | darwin.skill equivalent | Role |
+|:---|:---|:---|
+| `program.md` | This SKILL.md | Defines the evaluation rubric and constraints |
+| `train.py` | Each target SKILL.md | The single asset being optimized per experiment |
+| `val_bpb` | 8-dimension weighted score (max 100) | Quantifiable optimization target |
+| `git ratchet` | keep / revert mechanism | Only improving commits survive |
+| `test set` | `test-prompts.json` per skill | Validates whether improvements are real |
+| Fully autonomous | **Human in the loop** | Skill quality is more subjective than a loss number |
+
+The key difference from autoresearch is the final row. Loss is a number; skill quality requires judgment. darwin.skill pauses after each skill's optimization cycle, shows you the diff and score delta, and waits for your confirmation before continuing.
+
+## Five core principles
+
+<CardGroup cols={2}>
+  <Card title="Single editable asset" icon="file-pen">
+    One SKILL.md is modified per experiment. One change, one measurement, one keep-or-revert decision. Changes are attributable.
+  </Card>
+  <Card title="Dual evaluation" icon="scale-balanced">
+    Structure scoring (static analysis, 60 pts) plus effectiveness scoring (live test execution against real prompts, 40 pts). A well-formatted skill that produces bad output is still a bad skill.
+  </Card>
+  <Card title="Ratchet mechanism" icon="code-branch">
+    Scores can only go up. Failed experiments are cleanly reverted with `git revert`. The effective baseline never regresses.
+  </Card>
+  <Card title="Independent scoring" icon="user-shield">
+    The agent that edits a skill is never the agent that scores it. A separate sub-agent evaluates each change to eliminate self-grading bias.
+  </Card>
+  <Card title="Human in the loop" icon="user-check">
+    The system pauses after each skill's optimization cycle. You review the diff, score delta, and test output comparison before it moves to the next skill.
+  </Card>
+</CardGroup>
+
+## Compatible agent tools
+
+darwin.skill works with any agent tool that supports the SKILL.md format:
+
+- **Claude Code**
+- **Codex**
+- **OpenClaw**
+- **Trae**
+- **CodeBuddy**
+
+## Installation
+
+```bash
+npx skills add alchaincyf/darwin-skill
+```
+
+After installation, tell your agent `optimize all skills` or `optimize [skill-name]` to begin. See the [quickstart](/quickstart) for step-by-step instructions.

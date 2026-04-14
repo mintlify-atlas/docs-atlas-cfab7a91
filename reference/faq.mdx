@@ -1,0 +1,96 @@
+---
+title: "darwin.skill FAQ: installation, scoring, and workflow"
+description: "Common questions about installing darwin.skill, reading results.tsv, handling sub-agent limits, git branch behavior, and optimization edge cases."
+---
+
+Answers to the most common questions about running darwin.skill, interpreting results, and handling edge cases.
+
+<AccordionGroup>
+  <Accordion title="What agent tools are compatible with darwin.skill?">
+    Any tool that supports the SKILL.md format. This currently includes:
+
+    - Claude Code
+    - Codex
+    - OpenClaw
+    - Trae
+    - CodeBuddy
+
+    Install with `npx skills add alchaincyf/darwin-skill` and trigger it with `optimize all skills` or `optimize [skill-name]`.
+  </Accordion>
+
+  <Accordion title="What if I can't run sub-agents for live testing?">
+    Use **dry-run mode**. When sub-agents are unavailable, the main agent reads the SKILL.md, mentally simulates a test prompt execution, and scores the result based on whether the simulated flow appears to produce the right output.
+
+    The result is recorded as `dry_run` in the `eval_mode` column of results.tsv. Dry-run scores are less accurate than `full_test` scores — particularly for dimension 8 (live test performance) — but they're still better than skipping effectiveness evaluation entirely. A simulated walkthrough will catch obvious logical problems even when it can't catch subtle output quality issues.
+  </Accordion>
+
+  <Accordion title="A skill's score went down after I approved it — what happened?">
+    The ratchet mechanism prevents approved changes from being retroactively reverted automatically. Once you confirm a `keep` decision, that commit stays on the branch.
+
+    If you believe a kept change degraded overall quality, you can undo it manually:
+
+    ```bash
+    git revert {commit}
+    ```
+
+    Replace `{commit}` with the hash from results.tsv. This creates a new undo commit without rewriting history. After reverting, trigger a new optimization session to find a better path forward for that skill.
+  </Accordion>
+
+  <Accordion title="Why does optimization stop after a revert in round 1?">
+    A round-1 revert means the simplest targeted improvement for the weakest dimension didn't produce a measurable gain. This is a reliable signal that the skill has reached a **local optimum** for incremental editing — small targeted changes aren't finding traction.
+
+    When this happens, darwin.skill stops the hill-climbing loop for that skill and marks it as a candidate for Phase 2.5 (exploratory rewrite). If two consecutive skills both revert in round 1, the system will propose an exploratory rewrite: starting from scratch with a clean structural approach rather than patching the existing file. This requires your explicit approval before proceeding.
+  </Accordion>
+
+  <Accordion title="How do I optimize just one specific skill?">
+    Use either of these phrases:
+
+    - `optimize [skill-name]`
+    - `优化 [skill-name]`
+
+    This runs Phase 0.5 through Phase 2 for that skill only, skipping the full-scan phase. Useful when you've recently edited a skill manually and want to run a targeted optimization pass without touching other skills.
+  </Accordion>
+
+  <Accordion title="Where does darwin.skill look for SKILL.md files?">
+    By default, it scans: `.claude/skills/*/SKILL.md`
+
+    This matches all skills installed in the standard location. For targeted optimization (single skill by name), darwin.skill searches for the directory whose name matches the skill name you specified and reads its SKILL.md directly.
+  </Accordion>
+
+  <Accordion title="How do I install darwin.skill without internet access?">
+    Download the zip file: [darwin-skill.zip](https://pub-161ae4b5ed0644c4a43b5c6412287e03.r2.dev/skills/darwin-skill.zip)
+
+    Extract the archive and place the `SKILL.md` file at:
+
+    ```bash
+    ~/.claude/skills/darwin-skill/SKILL.md
+    ```
+
+    No additional files or dependencies are required.
+  </Accordion>
+
+  <Accordion title="Can I run darwin.skill on itself?">
+    Yes. darwin.skill can optimize its own SKILL.md. The same 8-dimension rubric, ratchet mechanism, and independent scoring constraints apply. Any improvement must score higher than the current version before it's kept, and you'll be asked to confirm before the change is finalized.
+  </Accordion>
+
+  <Accordion title="What is the eval_mode column in results.tsv?">
+    `eval_mode` records how dimension 8 (live test performance) was scored for each experiment:
+
+    - `full_test` — a live sub-agent ran the test prompts defined in `test-prompts.json` and compared output quality against the no-skill baseline. This is the most reliable scoring method.
+    - `dry_run` — the main agent mentally simulated the test prompt execution and estimated the output quality. Used as a fallback when sub-agents aren't available.
+
+    Full tests are more reliable. Dry-run entries in results.tsv should be treated as approximate scores — particularly for dimension 8, which is most sensitive to the difference between simulated and real execution.
+  </Accordion>
+
+  <Accordion title="How does the git branch work? Will it affect my main branch?">
+    darwin.skill creates a new branch before making any changes:
+
+    ```
+    auto-optimize/YYYYMMDD-HHMM
+    ```
+
+    All commits — improvements, reverts, and baseline records — happen on this branch. Your main branch is never touched during optimization.
+
+    After the session, review the branch and merge the changes you want to keep manually. You can cherry-pick specific commits (individual skill improvements) rather than merging the entire branch if you only want to apply some of the changes.
+  </Accordion>
+</AccordionGroup>

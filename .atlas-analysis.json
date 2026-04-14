@@ -1,0 +1,75 @@
+{
+  "projectType": "cli-tool",
+  "projectName": "darwin.skill",
+  "projectDescription": "An autonomous skill optimizer for Claude Code and compatible agents that evaluates SKILL.md files using an 8-dimension rubric, iteratively improves them via hill-climbing, and uses a git ratchet to keep only measurable improvements.",
+  "theme": "luma",
+  "primaryColor": "#94cb04",
+  "lightColor": "#545454",
+  "darkColor": null,
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/how-it-works",
+              "concepts/evaluation-rubric",
+              "concepts/ratchet-mechanism"
+            ]
+          },
+          {
+            "group": "Optimization Workflow",
+            "pages": [
+              "workflow/overview",
+              "workflow/baseline-evaluation",
+              "workflow/optimization-loop",
+              "workflow/exploratory-rewrite"
+            ]
+          },
+          {
+            "group": "Reference",
+            "pages": [
+              "reference/results-tsv",
+              "reference/optimization-strategies",
+              "reference/constraints",
+              "reference/faq"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "8-dimension weighted evaluation rubric (structure 60pts + effectiveness 40pts)",
+    "Autonomous hill-climbing optimization loop with git ratchet",
+    "Independent sub-agent scoring to avoid self-evaluation bias",
+    "Human-in-the-loop checkpoints after each skill's optimization cycle",
+    "Exploratory full rewrite mode to escape local optima",
+    "Dry-run fallback when live sub-agent testing is unavailable",
+    "results.tsv audit trail for all optimization history"
+  ],
+  "publicApiSurface": [
+    "npx skills add alchaincyf/darwin-skill",
+    "Trigger: 优化所有skills / optimize all skills",
+    "Trigger: 优化 [skill-name] / optimize [skill-name]",
+    "Trigger: 评估所有skills / evaluate skills quality",
+    "Trigger: 看看skill优化历史 / view optimization history",
+    "test-prompts.json — per-skill test prompt definitions",
+    "results.tsv — optimization audit log at .claude/skills/auto-optimize-results.tsv",
+    "Phase 0: Initialization & git branch creation",
+    "Phase 0.5: Test prompt design",
+    "Phase 1: Baseline evaluation",
+    "Phase 2: Optimization loop (diagnose → improve → evaluate → keep/revert)",
+    "Phase 2.5: Exploratory rewrite (optional)",
+    "Phase 3: Summary report"
+  ]
+}

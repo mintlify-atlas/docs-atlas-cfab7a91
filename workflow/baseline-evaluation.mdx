@@ -1,0 +1,91 @@
+---
+title: "Baseline evaluation: score all skills before editing"
+description: "Before any edits, darwin.skill scores every skill across 8 dimensions — including live sub-agent test runs — to establish a reliable baseline."
+---
+
+Before making any changes, darwin.skill scores all skills from scratch. This baseline establishes the starting point for every subsequent improvement decision. Without an accurate baseline, you cannot know whether a change actually helped — or whether it made things worse.
+
+<Steps>
+  <Step title="Phase 0.5: design test prompts">
+    For each skill in scope, darwin.skill reads the full `SKILL.md` and designs 2–3 test prompts that will be used to evaluate real-world effectiveness throughout the entire optimization session.
+
+    Each set of prompts covers two scenarios:
+
+    1. **Happy path** — the most typical, most common use case for that skill
+    2. **Moderately complex or ambiguous scenario** — a case that requires the skill to do more than the simplest interpretation
+
+    Prompts are saved to `{skill-directory}/test-prompts.json`:
+
+    ```json
+    [
+      {
+        "id": 1,
+        "prompt": "what the user would say",
+        "expected": "brief description of expected output"
+      },
+      {
+        "id": 2,
+        "prompt": "...",
+        "expected": "..."
+      }
+    ]
+    ```
+
+    Once all test prompts are designed, darwin.skill shows the full set to you and **waits for your confirmation** before proceeding to scoring. This is the most important checkpoint in the entire pipeline.
+
+    <Warning>
+      The quality of your test prompts determines the direction of every optimization that follows. A vague test prompt will produce a vague effectiveness score, which will send the optimizer after the wrong dimension. Take time to review each prompt carefully — revise any that feel too easy, too narrow, or disconnected from how the skill actually gets used.
+    </Warning>
+  </Step>
+
+  <Step title="Phase 1: score all skills">
+    With test prompts confirmed, darwin.skill scores each skill across all 8 dimensions.
+
+    **Structural dimensions (1–7): scored by static analysis**
+
+    The main agent reads the full `SKILL.md` and scores each structural dimension with a brief rationale. These dimensions cover frontmatter quality, workflow clarity, edge case coverage, checkpoint design, instruction specificity, resource integration, and overall architecture.
+
+    **Effectiveness dimension (8): scored by an independent sub-agent**
+
+    This is where darwin.skill differs from a purely structural review. For each test prompt, the system spawns two sub-agents:
+
+    - **Sub-agent A** runs the prompt *with* the skill loaded
+    - **Sub-agent B** runs the same prompt *without* the skill (baseline)
+
+    The independent scorer then compares both outputs and answers three questions:
+    - Did the skill output complete the user's intent?
+    - Compared to the no-skill baseline, was the quality improvement meaningful?
+    - Did the skill introduce any negative effects — excessive verbosity, topic drift, or unusual formatting?
+
+    <Note>
+      **Dry-run fallback:** if a sub-agent is unavailable due to timeouts or environment constraints, darwin.skill falls back to simulated execution — reading the skill and mentally tracing through the test prompt to estimate output quality. The result is still recorded, but the `eval_mode` column in `results.tsv` is marked `dry_run` rather than `full_test`. This is always preferable to skipping dimension 8 entirely.
+    </Note>
+  </Step>
+
+  <Step title="Review the scorecard">
+    After scoring all skills, darwin.skill generates a scorecard showing each skill's total score along with its weakest structural dimension and its weakest effectiveness indicator:
+
+    ```
+    ┌──────────────────────────┬───────┬──────────────┬──────────────┐
+    │ Skill                    │ Score │ Structure gap │ Effect gap   │
+    ├──────────────────────────┼───────┼──────────────┼──────────────┤
+    │ huashu-proofreading      │ 78    │ Edge cases   │ Test prompt 2│
+    │ huashu-slides            │ 72    │ Specificity  │ Baseline tie │
+    ├──────────────────────────┼───────┼──────────────┼──────────────┤
+    │ Average                  │ 75    │              │              │
+    └──────────────────────────┴───────┴──────────────┴──────────────┘
+    ```
+
+    The system **pauses and waits** for your confirmation before entering the optimization loop. At this point you can:
+
+    - Confirm and proceed to Phase 2
+    - Stop here if you only wanted evaluation (evaluate-only mode)
+    - Ask questions about any skill's score before committing to optimization
+  </Step>
+</Steps>
+
+## Why independent scoring matters
+
+If the same agent that rewrites a skill also scores the result, it will tend to rate its own changes favorably — this is self-evaluation bias. The agent has context about *why* it made each change and naturally interprets ambiguous output as confirming its intent.
+
+The sub-agent scorer has no knowledge of what changed or why. It only sees the output and evaluates whether the skill delivered on its stated purpose. This separation is what makes the scores trustworthy across rounds.

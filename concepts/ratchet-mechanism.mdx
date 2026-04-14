@@ -1,0 +1,102 @@
+---
+title: "How the git ratchet keeps skill scores moving forward"
+description: "darwin.skill's git ratchet prevents regression: any edit that doesn't improve the score is auto-reverted, keeping the score baseline moving only forward."
+---
+
+A mechanical ratchet allows a gear to turn in one direction only. Apply torque forward and the gear advances; release it and the pawl locks the position — it cannot slip back. darwin.skill implements the same principle for skill quality: every edit that improves the score advances the baseline, and every edit that doesn't is immediately and cleanly undone. Over a session of experiments, the score can only move forward. Regressions cannot accumulate.
+
+## How the ratchet works
+
+For each round of optimization on a single skill, the system follows this exact sequence:
+
+<Steps>
+  <Step title="Record the current score">
+    Before any edit is made, the system reads the current total score from `results.tsv` and stores it as `old_score`. This becomes the threshold that any new version must exceed.
+  </Step>
+  <Step title="Make one targeted edit">
+    The lowest-scoring dimension is identified. A single, focused improvement is designed to address that dimension — one change, targeting one problem, with a stated rationale and expected score delta. The SKILL.md file is edited accordingly.
+  </Step>
+  <Step title="Commit the change">
+    The edit is staged and committed with a message in the format:
+
+    ```
+    optimize {skill-name}: {improvement summary}
+    ```
+
+    For example: `optimize huashu-slides: add fallback path for missing image assets`
+  </Step>
+  <Step title="Independent sub-agent re-scores">
+    A fresh sub-agent — with no knowledge of what was changed or why — evaluates the edited SKILL.md using the same 8-dimension rubric, runs the test prompts, and produces `new_score`. The scoring agent never has access to the editing agent's reasoning.
+  </Step>
+  <Step title="Decision: keep">
+    If `new_score > old_score`, the status is set to `keep`. The commit remains. The baseline updates: `old_score = new_score`. The system proceeds to the next round (if rounds remain) or moves to the next skill.
+  </Step>
+  <Step title="Decision: revert">
+    If `new_score ≤ old_score`, the status is set to `revert`. The system runs:
+
+    ```bash
+    git revert HEAD
+    ```
+
+    This creates a new commit that undoes the edit, leaving the repository history intact. The skill exits the optimization loop for this session — a revert signals that the skill has reached a local optimum and further hill-climbing is unlikely to help without a more substantial restructuring.
+  </Step>
+</Steps>
+
+## Round-by-round example
+
+Here is a complete three-round trace for a single skill, `huashu-slides`, starting from a baseline score of 72:
+
+<Steps>
+  <Step title="Round 1 — 72 → 78 (keep)">
+    Lowest dimension: edge case coverage (dimension 3, score 4/10). The system adds explicit fallback behavior for missing slide templates and an error recovery path when image assets are unavailable.
+
+    Sub-agent re-scores: new total is 78. `78 > 72` → **keep**. Baseline locked at 78.
+  </Step>
+  <Step title="Round 2 — 78 → 75 (revert)">
+    Lowest dimension: instruction specificity (dimension 5, score 5/10). The system adds detailed parameter specifications for every step, including exact file path formats and output schema definitions.
+
+    Sub-agent re-scores: new total is 75. The additional specificity made the instructions rigid and reduced live test performance (dimension 8 dropped). `75 ≤ 78` → **revert**. `git revert HEAD` runs. Baseline stays at 78.
+  </Step>
+  <Step title="Round 3 — 78 → 84 (keep)">
+    Lowest dimension (re-evaluated after revert): instruction specificity (dimension 5, still 5/10). This time the system takes a narrower approach — adding one concrete example per step rather than exhaustive parameter tables.
+
+    Sub-agent re-scores: new total is 84. Live test performance also improved. `84 > 78` → **keep**. Baseline locked at 84.
+
+    `MAX_ROUNDS` reached (default: 3). Skill exits the loop. Final score: **84**.
+  </Step>
+</Steps>
+
+The key observation from round 2: the revert preserved the quality gain from round 1. Without the ratchet, that regression would have been the new baseline going into round 3, and the final score would have been built on a weaker foundation.
+
+## Why `git revert` and not `git reset --hard`
+
+<Info>
+  `git revert HEAD` creates a new commit that is the inverse of the previous commit. The original commit — the failed experiment — remains in the history. `git reset --hard HEAD~1` would delete that commit entirely.
+
+  darwin.skill always uses `git revert` for two reasons. First, the `results.tsv` audit log references commit hashes; if commits are deleted, the log entries point to nothing. Second, the full git history of what was tried (including failures) is itself useful data — you can see exactly what the system attempted, in what order, and why each attempt was accepted or rejected. A clean linear history of experiments is a feature, not a side effect.
+</Info>
+
+## Stopping conditions
+
+A skill exits the optimization loop when either condition is met:
+
+- **`MAX_ROUNDS` reached** — the skill has completed the default 3 rounds (all kept) without a revert
+- **A revert occurs** — the system treats a revert as evidence that the skill has reached a local optimum for this session; further incremental changes are unlikely to help
+
+<Note>
+  `MAX_ROUNDS` defaults to 3. If a skill consistently reverts on round 1 across multiple sessions, the problem is likely structural — consider the Phase 2.5 exploratory rewrite option, which requires explicit user approval.
+</Note>
+
+## The ratchet across the full session
+
+Every keep/revert decision is appended to `results.tsv` at `.claude/skills/auto-optimize-results.tsv`. The file records the full evolution of every skill across every session:
+
+```tsv
+timestamp	commit	skill	old_score	new_score	status	dimension	note	eval_mode
+2026-03-31T10:00	baseline	huashu-slides	-	72	baseline	-	Initial evaluation	full_test
+2026-03-31T10:05	a1b2c3d	huashu-slides	72	78	keep	edge_cases	Added fallback paths	full_test
+2026-03-31T10:12	b2c3d4e	huashu-slides	78	75	revert	specificity	Over-specified instructions	dry_run
+2026-03-31T10:19	c3d4e5f	huashu-slides	78	84	keep	specificity	Added per-step examples	full_test
+```
+
+The `eval_mode` column distinguishes between `full_test` (a sub-agent ran the test prompts) and `dry_run` (the scoring agent simulated execution). Together, the `results.tsv` log and the git history give a complete, reproducible record of how each skill evolved.

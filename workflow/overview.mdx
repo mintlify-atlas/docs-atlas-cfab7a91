@@ -1,0 +1,66 @@
+---
+title: "darwin.skill optimization workflow: the five phases"
+description: "darwin.skill runs in five sequential phases — initialization through summary report — pausing for your confirmation before each critical transition."
+---
+
+darwin.skill runs in five sequential phases. The system is autonomous within each phase but requires your confirmation before moving to the next. Each human checkpoint gives you a chance to review what happened, request rollbacks, or stop entirely before work continues.
+
+## Phase summary
+
+| Phase | Name | What happens | Human checkpoint? |
+|-------|------|-------------|------------------|
+| 0 | Initialization | Confirm scope, create git branch, load history | Before Phase 0.5 |
+| 0.5 | Test prompt design | Design 2–3 test prompts per skill, show to user | Yes — confirm prompts |
+| 1 | Baseline evaluation | Score all skills across 8 dimensions, generate scorecard | Yes — confirm before optimizing |
+| 2 | Optimization loop | Hill-climb each skill; keep or revert each round | Yes — confirm after each skill |
+| 2.5 | Exploratory rewrite (optional) | Full rewrite to escape local optima | Yes — explicit user consent required |
+| 3 | Summary report | Show score deltas, experiment counts, keep/revert breakdown | No |
+
+## Trigger phrases
+
+Use these phrases to start different modes. The system will detect them in either English or Chinese.
+
+<CardGroup cols={2}>
+  <Card title="Full optimization (Phase 0–3)" icon="rocket">
+    Runs the complete pipeline from initialization through the summary report.
+
+    - `optimize all skills`
+    - `优化所有skills`
+  </Card>
+  <Card title="Single skill" icon="crosshair">
+    Targets one specific skill through Phases 0.5–2.
+
+    - `optimize [skill-name]`
+    - `优化 [skill-name]`
+  </Card>
+  <Card title="Evaluate only (no changes)" icon="chart-bar">
+    Runs Phases 0.5–1 only. Scores every skill but makes no edits.
+
+    - `evaluate skills quality`
+    - `评估所有skills的质量`
+  </Card>
+  <Card title="View history" icon="clock">
+    Reads and displays the `results.tsv` log without running any new experiments.
+
+    - `view optimization history`
+    - `看看skill优化历史`
+  </Card>
+</CardGroup>
+
+<Tip>
+  If this is your first time using darwin.skill, start with **evaluate only** mode. It shows you where each skill currently stands without making any changes, so you can decide which skills to prioritize before committing to a full optimization run.
+</Tip>
+
+## Optimization order
+
+Within Phase 2, skills are processed in **ascending score order** — the lowest-scoring skill is optimized first. This maximizes the expected improvement per experiment: skills with more headroom tend to respond better to targeted fixes.
+
+## Git branch naming
+
+darwin.skill creates a new git branch at the start of each session:
+
+```
+auto-optimize/YYYYMMDD-HHMM
+```
+
+All edits, commits, and reverts happen on this branch. Your main branch is never touched during the optimization run.

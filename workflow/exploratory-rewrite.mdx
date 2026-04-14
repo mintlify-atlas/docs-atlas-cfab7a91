@@ -1,0 +1,69 @@
+---
+title: "Phase 2.5: exploratory rewrite to escape local optima"
+description: "When hill-climbing stalls, darwin.skill proposes a full SKILL.md rewrite — scored independently and adopted or discarded based on measured score delta."
+---
+
+Hill-climbing is efficient but can get stuck in local optima. A skill that scores 72 might need a complete restructure to reach 88, but incremental edits can only take it to 75. Each targeted fix improves one dimension without addressing the underlying issue: the skill's architecture is the constraint. The exploratory rewrite is darwin.skill's escape hatch from this ceiling.
+
+<Note>
+  The exploratory rewrite is Phase 2.5 — an optional phase that sits between the optimization loop and the summary report. It does not run automatically on every session. It is only proposed when specific conditions are met.
+</Note>
+
+## When it triggers
+
+darwin.skill proposes an exploratory rewrite when hill-climbing produces a `revert` in round 1 for two consecutive skills. If two skills in a row cannot survive even a single improvement attempt, the system flags that the current SKILL.md structures may be fundamentally constrained — and that incremental editing is the wrong tool.
+
+The system selects the most constrained skill (the one that showed the least improvement headroom) and proposes a full rewrite of that skill.
+
+<Warning>
+  This phase always requires explicit user consent. darwin.skill will explain why it is proposing the rewrite and what it intends to do, but it will never execute the rewrite without your confirmation. If you decline, the system moves directly to Phase 3 and generates the summary report.
+</Warning>
+
+## How the exploratory rewrite works
+
+<Steps>
+  <Step title="Select the plateau skill">
+    Identify the skill that exited the optimization loop earliest — specifically, the skill that hit a `revert` in round 1 and could not improve beyond its baseline. This is the candidate for rewriting.
+  </Step>
+
+  <Step title="Save the current best version">
+    Run `git stash` to save the skill's current best version as a named recovery point before making any changes. This creates a safe fallback regardless of what the rewrite produces.
+
+    <Info>
+      The `git stash` / `git stash pop` mechanism means the recovery is deterministic. If the rewrite doesn't improve the score, `git stash pop` restores the exact version that was stashed — byte for byte. There is no risk of losing work.
+    </Info>
+  </Step>
+
+  <Step title="Full rewrite">
+    Do not incrementally edit the existing `SKILL.md`. Instead, treat the entire file as a blank slate and rewrite it from scratch. The goal is to find a structurally different approach that the hill-climbing loop could not have reached through targeted edits.
+
+    When rewriting, consider:
+
+    - **Different structural patterns** — for example, replacing a flat numbered list with a phase-based hierarchy, or replacing a narrative description with a decision table
+    - **Different abstraction levels** — some skills are too prescriptive and benefit from being more principle-driven; others are too vague and benefit from concrete parameters and examples
+    - **Radically different length** — a skill that is too long may be constraining the agent with unnecessary detail; a skill that is too short may be leaving critical behavior undefined
+  </Step>
+
+  <Step title="Re-score the rewritten version">
+    Score the rewritten skill using the same 8-dimension rubric and the same test prompts from Phase 0.5. The effectiveness dimension (dimension 8) is still scored by an independent sub-agent with no context about the rewrite.
+  </Step>
+
+  <Step title="Adopt or discard">
+    Compare the rewritten skill's score to the stashed version's score:
+
+    - **Rewrite score > stash score** → adopt the rewrite. The new structure is objectively better. Proceed with the rewritten version as the new baseline.
+    - **Rewrite score ≤ stash score** → run `git stash pop` to restore the original. The rewrite did not improve things. The stashed version remains the best known state.
+
+    Either way, the decision is based entirely on measured scores — not on how clean the rewrite looks or how much effort went into it.
+  </Step>
+</Steps>
+
+## After the exploratory rewrite
+
+If the rewrite is adopted, darwin.skill re-enters the normal hill-climbing loop for up to MAX_ROUNDS additional improvement rounds on the new base. The rewrite establishes a new starting point; incremental optimization then refines it further.
+
+If the rewrite is discarded, the skill's optimization is complete for this session. The stashed version is the best result available, and further attempts are unlikely to produce gains without new information (for example, revised test prompts or updated rubric criteria).
+
+## The difference from normal optimization
+
+Normal optimization is a single targeted fix to a single dimension. The scope is narrow and the change is attributed. The exploratory rewrite treats the entire `SKILL.md` as a single experiment — the hypothesis is that the current structure is the bottleneck, and the test is whether a fundamentally different structure scores higher. Because the entire file changes at once, you cannot attribute specific score changes to specific decisions. This is acceptable precisely because the goal is to find a new search space, not to make a traceable micro-improvement.

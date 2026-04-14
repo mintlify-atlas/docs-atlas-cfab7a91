@@ -1,0 +1,87 @@
+---
+title: "Hill-climbing loop: one fix, one score, one decision"
+description: "Phase 2 hill-climbs each skill one fix at a time: diagnose the weakest dimension, edit, re-score via sub-agent, then keep or revert — up to MAX_ROUNDS."
+---
+
+After you confirm the baseline scorecard, darwin.skill enters Phase 2 — the core hill-climbing loop. Skills are processed in ascending score order (weakest first), and each skill runs for up to MAX_ROUNDS (default: 3) improvement attempts before moving on.
+
+<Tip>
+  Skills are optimized in ascending baseline score order — lowest score first. This is deliberate: the weakest skills have the most headroom and tend to respond most clearly to targeted fixes. Gains here raise the average more than polishing an already-strong skill.
+</Tip>
+
+## Per-skill optimization steps
+
+<Steps>
+  <Step title="Diagnose">
+    Review the scores across all 8 dimensions for the current skill. Identify the single lowest-scoring dimension — whether structural or effectiveness. This dimension is the target for the current round.
+  </Step>
+
+  <Step title="Propose">
+    Generate exactly one targeted improvement for the identified dimension. The proposal must specify:
+
+    - **What to change** — the specific section, paragraph, or line in `SKILL.md`
+    - **Why to change it** — which rubric criterion this addresses and how
+    - **Expected impact** — estimated score delta for the target dimension
+  </Step>
+
+  <Step title="Execute">
+    Edit `SKILL.md` to apply the proposed change. Then commit:
+
+    ```bash
+    git add SKILL.md
+    git commit -m "optimize {skill}: {improvement summary}"
+    ```
+
+    Example commit message:
+
+    ```
+    optimize huashu-slides: add numbered steps and explicit output format template
+    ```
+
+    Each round produces exactly one commit. This makes every experiment fully traceable and independently revertable.
+  </Step>
+
+  <Step title="Re-evaluate">
+    Re-score the edited skill using the same method as the baseline:
+
+    - Structural dimensions (1–7): main agent re-scores via static analysis
+    - Effectiveness dimension (8): independent sub-agent re-runs the test prompts against the updated skill
+
+    The sub-agent has no context about what changed. It scores the output on its own merits.
+  </Step>
+
+  <Step title="Decide: keep or revert">
+    Compare the new total score to the previous best:
+
+    - `new_score > old_score` → `status = keep`. Update the effective baseline to the new score. Continue to the next round.
+    - `new_score ≤ old_score` → `status = revert`. Run `git revert HEAD` to create a clean rollback commit. Log the failed attempt to `results.tsv`. Exit this skill's loop early (`break`).
+
+    A revert means the skill has reached a local optimum for this session. Forcing additional changes beyond this point is unlikely to help and risks introducing noise.
+  </Step>
+
+  <Step title="Log to results.tsv">
+    Append a row to `results.tsv` recording: timestamp, commit hash, skill name, old score, new score, status, target dimension, change summary, and eval mode (`full_test` or `dry_run`).
+  </Step>
+</Steps>
+
+## Human checkpoint after each skill
+
+After a skill's rounds complete — whether it hit MAX_ROUNDS or exited early on a revert — darwin.skill pauses and shows you:
+
+- The full git diff (before vs. after)
+- Score deltas per dimension across all rounds
+- Test prompt output comparison (if sub-agent tests were run)
+
+You confirm OK to move to the next skill. If you decline, darwin.skill rolls back all changes for that skill to its pre-optimization state.
+
+<Note>
+  If you decline a skill's changes at the human checkpoint, the rollback is clean: darwin.skill reverts to the exact version that existed before Phase 2 started for that skill, discarding all rounds regardless of whether individual rounds had `keep` status.
+</Note>
+
+## One change per round
+
+<Warning>
+  Never batch multiple fixes into a single round. If you change the workflow structure, fix the frontmatter, and add edge case handling all in one commit, you cannot determine which change caused the score delta. A positive result could be driven by any one of the three changes — or by their interaction. Each round is a single controlled experiment. One change, one measurement, one decision.
+</Warning>
+
+This constraint is what makes the ratchet trustworthy. Every `keep` decision corresponds to a specific, attributed improvement. Every `revert` eliminates exactly one hypothesis without contaminating future rounds.

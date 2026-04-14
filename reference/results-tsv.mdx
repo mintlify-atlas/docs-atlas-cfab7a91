@@ -1,0 +1,79 @@
+---
+title: "results.tsv: optimization audit log columns explained"
+description: "results.tsv records every optimization experiment — baseline scores, kept improvements, and reverted attempts — as a full audit trail per run."
+---
+
+darwin.skill records every optimization decision — baseline scores, kept improvements, and reverted attempts — in a TSV file. This creates a full audit trail you can review at any time, trace score changes back to specific commits, and use to inform future optimization sessions.
+
+## File location
+
+```
+.claude/skills/auto-optimize-results.tsv
+```
+
+The file is created automatically on the first run if it doesn't exist, initialized with the column headers shown below.
+
+<Note>
+  This file uses **tab-separated values** (TSV), not commas. Opening it in a
+  spreadsheet editor or using `column -t` in the terminal will render it
+  correctly. Do not treat it as a CSV.
+</Note>
+
+## Column definitions
+
+| Column      | Type                                    | Description                                                                                     |
+| ----------- | --------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `timestamp` | ISO 8601 datetime                       | When the experiment ran                                                                         |
+| `commit`    | git commit hash or `"baseline"`         | The commit associated with this record                                                          |
+| `skill`     | string                                  | Name of the skill being optimized                                                               |
+| `old_score` | number or `"-"`                         | Score before this experiment (`"-"` for baseline entries)                                       |
+| `new_score` | number                                  | Score after this experiment                                                                     |
+| `status`    | `"baseline"` / `"keep"` / `"revert"`   | Outcome of the experiment                                                                       |
+| `dimension` | string                                  | The dimension targeted in this round (`"-"` for baseline entries)                               |
+| `note`      | string                                  | Brief description of the change attempted                                                       |
+| `eval_mode` | `"full_test"` / `"dry_run"`            | Whether a live sub-agent test was run or a dry-run simulation was used to score dimension 8     |
+
+## Example records
+
+```tsv
+timestamp	commit	skill	old_score	new_score	status	dimension	note	eval_mode
+2026-03-31T10:00	baseline	huashu-proofreading	-	78	baseline	-	Initial evaluation	full_test
+2026-03-31T10:05	a1b2c3d	huashu-proofreading	78	84	keep	Edge cases	Added fallback paths	full_test
+2026-03-31T10:10	b2c3d4e	huashu-proofreading	84	82	revert	Specificity	Over-specified	dry_run
+```
+
+## Viewing history
+
+To read and display the full contents of results.tsv, trigger the agent with either of these phrases:
+
+- `view optimization history`
+- `看看skill优化历史`
+
+The agent reads the file and renders the history in a formatted table.
+
+## Interpreting the data
+
+**Reading the `status` column:**
+
+- `baseline` — the initial measurement before any changes; `old_score` will always be `"-"`
+- `keep` — the experiment improved the score; the change was committed and retained
+- `revert` — the experiment did not improve the score; the change was reverted via `git revert`
+
+**Pattern: revert at round 1**
+
+A `revert` in the first optimization round means the simplest targeted improvement for the weakest dimension didn't work. This signals the skill may have reached a local optimum for incremental editing. Consider proposing an exploratory rewrite (Phase 2.5) rather than continuing to attempt small edits.
+
+**Tracking keep rate**
+
+Divide the number of `keep` rows by the total number of non-baseline rows across a session. A high keep rate means the skill had clear room for improvement. A low keep rate (many reverts) means the skill is already near its local optimum, or the targeted dimensions are not the real bottleneck.
+
+**`dry_run` entries**
+
+When sub-agents are unavailable, dimension 8 (live test performance) is estimated by the main agent simulating test prompt execution rather than running an actual sub-agent. These entries are marked `dry_run` and are less reliable than `full_test` entries.
+
+<Tip>
+  If you have `dry_run` entries in your history, consider re-running those
+  specific optimization rounds as `full_test` when sub-agents become available.
+  The score delta for dimension 8 in particular can shift meaningfully between
+  simulated and live evaluation.
+</Tip>

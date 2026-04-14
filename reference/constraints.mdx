@@ -1,0 +1,54 @@
+---
+title: "Seven constraints that keep skill optimization safe"
+description: "The seven rules darwin.skill follows to keep every optimization controlled, attributable, reversible, and scoped strictly to improving how a skill works."
+---
+
+darwin.skill follows seven constraints that keep optimization controlled, attributable, and reversible. These rules prevent the system from changing what a skill does, introducing new dependencies, or making changes that can't be cleanly undone. They don't limit how much a skill can improve — they require that improvements be focused, measurable, and safe to roll back.
+
+## The seven constraints
+
+1. **Don't change core functionality** — only optimize how a skill is written and executes, never what it does or what it's for. The skill's purpose, domain, and intended user interaction must remain unchanged after optimization.
+
+   *Failure mode prevented:* without this rule, an optimizer could silently turn a proofreading skill into a rewriting skill — improving the rubric score while breaking the user's actual intent.
+
+2. **No new dependencies** — don't add scripts, file references, or asset files that the skill didn't already use. Optimization scope is limited to the SKILL.md content itself.
+
+   *Failure mode prevented:* adding references to files that don't exist on other machines makes the skill non-portable and breaks it silently for other users.
+
+3. **One dimension per round** — changing multiple rubric dimensions simultaneously makes it impossible to attribute which change caused the score to rise or fall.
+
+   *Failure mode prevented:* if two changes are made in one round and the score drops, there's no way to know which change was responsible — both get reverted, losing any beneficial change along with the harmful one.
+
+4. **Keep file size reasonable** — the optimized SKILL.md must not exceed 150% of the original file size. Optimization should clarify and focus, not pad.
+
+   *Failure mode prevented:* unconstrained expansion produces skills that are too long for agents to process efficiently, degrading real-world performance even if rubric scores look good.
+
+5. **Respect the author's style** — preserve the original tone, language choice (Chinese vs. English), and formatting conventions. darwin.skill optimizes structure and clarity, not voice.
+
+   *Failure mode prevented:* changing language or tone can make a skill feel inconsistent with the rest of an author's skill set and erode the author's trust in the optimization process.
+
+6. **Always reversible** — all changes are made on a dedicated git branch (`auto-optimize/YYYYMMDD-HHMM`). When reverting a failed experiment, use `git revert` to create a new undo commit — never `reset --hard`, which rewrites history.
+
+   *Failure mode prevented:* `reset --hard` destroys the record of what was attempted. `git revert` preserves history and keeps the branch in a clean, auditable state.
+
+7. **Scoring independence** — the effectiveness dimension (dimension 8) must be scored by an independent sub-agent, or at minimum a dry-run. The agent that made the edit must never score its own changes in the same context.
+
+   *Failure mode prevented:* self-evaluation introduces optimism bias — the editing agent will tend to score its own changes favorably because it understands its own intent. Independent scoring produces reliable, unbiased measurements.
+
+<Warning>
+  Violating constraint 3 (one dimension per round) makes it impossible to
+  attribute which change caused an improvement or regression. If two changes are
+  bundled into one commit and the score drops, both must be reverted — and any
+  genuinely beneficial change is lost with the harmful one.
+</Warning>
+
+<Info>
+  Constraint 7 is the reason darwin.skill spawns sub-agents for effectiveness
+  scoring. The agent that edits the SKILL.md cannot reliably evaluate whether
+  its own changes improved real-world output quality — the evaluation must come
+  from a separate, independent context.
+</Info>
+
+## What constraints do not prevent
+
+The constraints don't prevent ambitious improvements. A skill can be substantially rewritten (Phase 2.5 exploratory rewrite) as long as the rewrite targets one coherent change, preserves the skill's original purpose, and is evaluated independently. The constraints require that changes be **focused**, **measurable**, and **reversible** — not that they be small.

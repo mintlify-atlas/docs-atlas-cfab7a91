@@ -1,0 +1,77 @@
+---
+title: "Skill evaluation rubric: all 8 dimensions, 100 points"
+description: "A 100-point rubric with 6 structural dimensions (60 pts) and 2 effectiveness dimensions (40 pts). Live test performance carries the single highest weight."
+---
+
+darwin.skill scores every SKILL.md on 8 weighted dimensions, producing a total out of 100. The rubric is divided into two groups: six structural dimensions (60 points total) that can be evaluated through static analysis of the file, and two effectiveness dimensions (40 points total) that require actually running the skill — either through a live sub-agent test or, when that is not possible, a documented dry-run simulation. This dual-track design is what separates darwin.skill from tools that only check whether a skill is well-formatted; a beautifully structured skill that degrades agent output is still a failing skill.
+
+## Structure dimensions (60 points)
+
+These six dimensions are evaluated by reading the SKILL.md file directly. No execution required.
+
+| # | Dimension | Weight | Scoring criteria |
+|---|-----------|--------|-----------------|
+| 1 | Frontmatter quality | 8 | `name` follows naming conventions; `description` includes what the skill does, when to use it, and trigger phrases; total frontmatter is ≤ 1024 characters |
+| 2 | Workflow clarity | 15 | Steps are numbered and in sequence; each step has a clearly defined input and output; every instruction is directly actionable |
+| 3 | Edge case coverage | 10 | Handles exception scenarios explicitly; includes fallback paths when primary flow fails; describes error recovery behavior |
+| 4 | Checkpoint design | 7 | User confirmation is required before consequential decisions; the skill cannot enter a runaway autonomous loop without human approval |
+| 5 | Instruction specificity | 15 | No vague directives ("process the file", "handle appropriately"); every instruction includes concrete parameters, expected formats, or examples |
+| 6 | Resource integration | 5 | All referenced scripts, assets, and file paths exist and are reachable; no broken references |
+
+## Effectiveness dimensions (40 points)
+
+These two dimensions require running the skill or reasoning through its execution. They cannot be evaluated from the file text alone.
+
+| # | Dimension | Weight | Scoring criteria |
+|---|-----------|--------|-----------------|
+| 7 | Overall architecture | 15 | The skill has a clear hierarchy with no redundancy and no missing coverage; structure is consistent with the broader skill ecosystem it belongs to |
+| 8 | Live test performance | 25 | 2–3 test prompts are executed by a sub-agent; output quality with the skill is compared against output without the skill (baseline); score reflects whether the skill meaningfully improves the result |
+
+## Scoring formula
+
+Each dimension receives a score from 1–10, then multiplied by its weight:
+
+```
+Total = Σ(dimension_score × weight) / 10
+```
+
+Maximum score: 100. To **keep** a change after optimization, the new total must be **strictly greater than** the previous total. An equal score is not sufficient — the change is reverted.
+
+## The live test performance dimension (25 points)
+
+Dimension 8 carries the most weight in the entire rubric. The evaluation process:
+
+1. **Design 2–3 test prompts** representing the most common usage scenarios for the skill — not edge cases, but the everyday requests a real user would make
+2. **Run with an independent sub-agent**: one execution with the skill loaded, one execution of the identical prompt without the skill (baseline)
+3. **Score on three criteria**:
+   - Did the output complete the user's intent?
+   - Is the quality improvement over the no-skill baseline clear and meaningful?
+   - Did the skill introduce any negative effects — over-verbosity, tangents, unexpected format changes?
+
+<Accordion title="Dry-run fallback when sub-agent execution is unavailable">
+  If sub-agent execution is not available due to time or resource constraints, dimension 8 can fall back to a **dry-run simulation**: read the SKILL.md fully, then mentally trace through a typical test prompt step by step, reasoning about what output the skill would produce and whether it would improve on the baseline.
+
+  Dry-run scores are less reliable than live test scores, but they are far better than skipping dimension 8 entirely. When a dry-run is used, the `eval_mode` column in `results.tsv` must be set to `dry_run` so the record clearly distinguishes simulated from empirical results.
+</Accordion>
+
+<Warning>
+  A dimension 8 score of 0 — assigned when no test was run at all and no dry-run simulation was performed — is always worse than a dry-run estimate, no matter how uncertain the simulation feels. Skipping dimension 8 entirely removes 25 points from the maximum achievable score and makes it nearly impossible to reach the threshold needed to keep improvements. Always score this dimension, even if only through simulation.
+</Warning>
+
+## Scorecard format
+
+After baseline evaluation completes, the system displays a scorecard in this format. Each skill shows its total score, its lowest-scoring structural dimension, and its lowest-scoring effectiveness dimension:
+
+```
+┌──────────────────────────┬───────┬───────────────────┬───────────────────┐
+│ Skill                    │ Score │ Structure gap     │ Effectiveness gap │
+├──────────────────────────┼───────┼───────────────────┼───────────────────┤
+│ huashu-proofreading      │ 78    │ Edge cases (d3)   │ Test prompt 2 (d8)│
+│ huashu-slides            │ 72    │ Specificity (d5)  │ At baseline (d8)  │
+│ huashu-translation       │ 85    │ Resources (d6)    │ Architecture (d7) │
+├──────────────────────────┼───────┴───────────────────┴───────────────────┤
+│ Average                  │ 78    │                                        │
+└──────────────────────────┴────────────────────────────────────────────────┘
+```
+
+The optimization loop then targets the lowest-scoring dimension for each skill, starting with the skill that has the lowest total score.

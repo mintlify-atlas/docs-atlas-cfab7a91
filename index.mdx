@@ -1,97 +1,68 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "darwin.skill: Autonomous Skill Optimizer for AI Agents"
+description: "darwin.skill evaluates and improves your SKILL.md files using an 8-dimension rubric and a git ratchet that only keeps measurable improvements."
 ---
 
-## Setting up
+darwin.skill is an autonomous optimization system for AI agent skills. Inspired by Karpathy's autoresearch, it applies the same hill-climbing experiment loop used in model training to the problem of improving SKILL.md files — evaluating both structure and real-world effectiveness, then keeping only the changes that measurably improve outcomes.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Quick Start" icon="rocket" href="/quickstart">
+    Install darwin.skill and run your first optimization in under 2 minutes.
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="How It Works" icon="gears" href="/concepts/how-it-works">
+    Understand the evaluate → improve → test → keep/revert loop.
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Evaluation Rubric" icon="chart-bar" href="/concepts/evaluation-rubric">
+    Explore the 8-dimension, 100-point scoring system used to measure skill quality.
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="Optimization Workflow" icon="arrows-spin" href="/workflow/overview">
+    Step through all five phases of the optimization cycle.
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## Why darwin.skill?
 
-Everything you need to create world-class documentation.
+When you have a handful of skills, manual review is manageable. When you have dozens, quality degrades silently — and you won't know until the agent produces bad output.
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+Traditional skill review is purely structural: check if the frontmatter looks right, steps are numbered, paths exist. darwin.skill goes further by testing actual output quality, comparing results with and without the skill, and using a ratchet to ensure scores never regress.
 
-## Need inspiration?
+<CardGroup cols={3}>
+  <Card title="Dual evaluation" icon="scale-balanced">
+    Structure scoring (60 pts) plus live test execution (40 pts) — a beautifully written skill that produces bad output is still a bad skill.
+  </Card>
+  <Card title="Git ratchet" icon="code-branch">
+    Every improvement is committed. Every regression is cleanly reverted. The effective baseline only moves forward.
+  </Card>
+  <Card title="Human in the loop" icon="user-check">
+    The system runs autonomously within each phase but pauses between phases for your review and confirmation.
+  </Card>
+</CardGroup>
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+## Get started
+
+<Steps>
+  <Step title="Install darwin.skill">
+    Run the install command in your terminal to add the skill to your agent.
+
+    ```bash
+    npx skills add alchaincyf/darwin-skill
+    ```
+  </Step>
+  <Step title="Start a skill optimization">
+    Tell your agent to begin optimization. Use natural language — the skill recognizes both English and Chinese triggers.
+
+    ```
+    optimize all skills
+    ```
+  </Step>
+  <Step title="Review baseline scores">
+    darwin.skill evaluates every skill and presents a scorecard. Review the results and confirm before the optimization loop begins.
+  </Step>
+  <Step title="Keep only improvements">
+    The system iterates automatically, keeping commits that raise the score and reverting those that don't. Confirm each skill's changes before moving to the next.
+  </Step>
+</Steps>
+
+<Note>
+  darwin.skill works with any agent tool that supports the SKILL.md format: Claude Code, Codex, OpenClaw, Trae, CodeBuddy, and more.
+</Note>

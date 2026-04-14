@@ -1,0 +1,65 @@
+---
+title: "darwin.skill improvement strategy catalog: P0 to P3"
+description: "A prioritized catalog of improvement strategies organized by the rubric dimension they target, applied one at a time to keep score changes attributable."
+---
+
+When darwin.skill identifies the weakest dimension in a skill, it draws from a prioritized strategy catalog. Each strategy targets a specific rubric dimension, describes the root cause, and prescribes a concrete fix pattern. Only the highest-priority applicable strategy is applied per round — one variable at a time, so every score change can be cleanly attributed.
+
+## Priority system
+
+Strategies are organized into four priority tiers. Within a single optimization round, only one strategy from the highest applicable tier is applied:
+
+- **P0** — Effectiveness issues found via live testing (most impactful, fixed first)
+- **P1** — Structural issues that impair workflow clarity
+- **P2** — Specificity issues that leave instructions ambiguous
+- **P3** — Readability issues that reduce usability without breaking correctness
+
+<Note>
+  Only the highest-priority applicable strategy is applied per round. If a P0
+  issue exists, no P1, P2, or P3 changes are made in the same round. This
+  ensures every score change is attributable to a single, isolated variable.
+</Note>
+
+## Strategies by priority
+
+<AccordionGroup>
+  <Accordion title="P0 — Effectiveness issues (found via live testing)">
+    These are the most critical problems: the skill is producing worse results than it should, or worse than no skill at all. P0 issues are only detectable through live test execution (dimension 8 scoring) — static analysis alone will not surface them.
+
+    | Problem | Fix pattern |
+    |---------|-------------|
+    | Test output deviates from user intent | Inspect the skill for misleading or contradictory instructions. Remove or rewrite the offending directives. |
+    | With-skill output is worse than no-skill baseline | The skill may be over-constraining the agent. Identify and trim instructions that limit useful agent behavior without adding value. |
+    | Output format doesn't match expectations | Add an explicit output template with a concrete example showing the expected structure, fields, and formatting. |
+  </Accordion>
+
+  <Accordion title="P1 — Structural issues">
+    Structural problems make a skill harder for the agent to parse and execute reliably. These are detectable via static analysis of the SKILL.md and affect dimensions 1–4 of the rubric.
+
+    | Problem | Fix pattern |
+    |---------|-------------|
+    | Frontmatter missing trigger phrases | Add both English and Chinese trigger words to the `description` field so the skill activates reliably across both languages. |
+    | No Phase/Step structure | Reorganize workflow content as a linear numbered sequence with clear step boundaries and explicit inputs/outputs per step. |
+    | No user confirmation checkpoints | Insert pause-and-confirm steps at key decision points to prevent the agent from proceeding autonomously through irreversible actions. |
+  </Accordion>
+
+  <Accordion title="P2 — Specificity issues">
+    Vague instructions leave the agent to interpret intent, which introduces inconsistency. These issues affect dimension 5 (instruction specificity) and dimension 3 (edge case coverage).
+
+    | Problem | Fix pattern |
+    |---------|-------------|
+    | Vague steps (e.g., "handle images") | Replace with concrete operations, exact parameters, file path conventions, and a worked example showing inputs and outputs. |
+    | Missing input/output specs | Add explicit format, path pattern, and example for each step's expected input and output. |
+    | No error handling | Add explicit fallback paths using the pattern: "if X fails, then Y" — covering the most common failure modes for each step. |
+  </Accordion>
+
+  <Accordion title="P3 — Readability issues">
+    Readability problems don't break the skill, but they slow down comprehension and make it harder to maintain. These issues affect dimension 7 (overall architecture) and are addressed last.
+
+    | Problem | Fix pattern |
+    |---------|-------------|
+    | Overly long paragraphs | Split dense prose into numbered steps and use tables to present structured information. |
+    | Redundant descriptions | Merge repeated concepts and deduplicate overlapping instructions to reduce cognitive load. |
+    | No quick reference | Add a TL;DR summary block or decision tree at the top so returning users can orient quickly without re-reading the whole skill. |
+  </Accordion>
+</AccordionGroup>

@@ -1,0 +1,89 @@
+---
+title: "How darwin.skill works: evaluate, improve, keep or revert"
+description: "darwin.skill runs an evaluate→improve→test→keep/revert loop from Karpathy's autoresearch, treating each skill edit as one controlled experiment."
+---
+
+darwin.skill treats every optimization as a single controlled experiment: one change to one SKILL.md, one re-score by an independent sub-agent, one binary decision — keep the improvement or revert it cleanly. Nothing carries forward unless it measurably improves the score. This discipline comes directly from Karpathy's autoresearch, where a fully autonomous agent edits a training script, measures loss, and keeps only the commits that reduce it. darwin.skill applies the same loop to agent skills, with one key addition: a human checkpoint after each skill's cycle, because skill quality is more subjective than a loss number.
+
+## The five phases
+
+<Steps>
+  <Step title="Phase 0: Initialization">
+    The system confirms the optimization scope — either all skills found by scanning `.claude/skills/*/SKILL.md`, or a user-specified list. It then creates a dedicated git branch named `auto-optimize/YYYYMMDD-HHMM` to isolate all changes from your main branch. Any existing `results.tsv` file is read so the system can build on prior optimization history rather than starting from scratch.
+  </Step>
+  <Step title="Phase 0.5: Test prompt design">
+    Before any scoring happens, the system designs 2–3 test prompts for each skill in scope. These cover the most typical usage scenario (the happy path) and at least one more complex or ambiguous scenario. Prompts are saved to `test-prompts.json` inside the skill's directory in the format:
+
+    ```json
+    [
+      {"id": 1, "prompt": "What the user would actually say", "expected": "Brief description of the desired output"},
+      {"id": 2, "prompt": "...", "expected": "..."}
+    ]
+    ```
+
+    All prompts are displayed to you before evaluation begins. **The system pauses and waits for your confirmation.** Test prompt quality directly determines whether the optimization heads in the right direction.
+  </Step>
+  <Step title="Phase 1: Baseline evaluation">
+    Each skill is scored across all 8 rubric dimensions. Dimensions 1–7 are evaluated through static analysis of the SKILL.md file. Dimension 8 (live test performance) requires an independent sub-agent to execute the test prompts — one run with the skill loaded, one run without (the baseline), then a quality comparison.
+
+    After scoring all skills, the system presents a scorecard table and **pauses for your confirmation** before entering the optimization loop:
+
+    ```
+    ┌──────────────────────────┬───────┬──────────────┬──────────────┐
+    │ Skill                    │ Score │ Structure gap │ Effect gap   │
+    ├──────────────────────────┼───────┼──────────────┼──────────────┤
+    │ huashu-proofreading      │ 78    │ Edge cases   │ Test prompt 2│
+    │ huashu-slides            │ 72    │ Specificity  │ At baseline  │
+    ├──────────────────────────┼───────┼──────────────┼──────────────┤
+    │ Average                  │ 75    │              │              │
+    └──────────────────────────┴───────┴──────────────┴──────────────┘
+    ```
+  </Step>
+  <Step title="Phase 2: Optimization loop">
+    Skills are processed from lowest score to highest. For each skill, the system runs up to `MAX_ROUNDS` (default: 3) improvement attempts:
+
+    1. **Diagnose** — identify the lowest-scoring dimension
+    2. **Propose** — generate one targeted fix: what to change, why it maps to the rubric, and the expected score delta
+    3. **Edit** — modify SKILL.md and commit with the message `optimize {skill}: {improvement summary}`
+    4. **Re-score** — an independent sub-agent evaluates the edited skill (never the same agent that made the edit)
+    5. **Decide** — if the new score is strictly greater than the old score, the change is kept and the baseline updates; otherwise `git revert HEAD` is run and the skill exits the loop for this session
+
+    After each skill completes its optimization cycle, the system shows you the git diff, score changes by dimension, and test prompt output comparisons. **The system pauses for your confirmation** before moving to the next skill.
+  </Step>
+  <Step title="Phase 3: Summary report">
+    Once all skills have been processed, the system generates a full report: total experiments run, keep/revert counts, and a before/after score table for every skill. The `results.tsv` file contains the complete per-commit audit trail.
+  </Step>
+</Steps>
+
+## Human checkpoints
+
+The system pauses at three points and will not continue without your explicit confirmation:
+
+| Checkpoint | Trigger | Why it matters |
+|---|---|---|
+| After test prompt design | End of Phase 0.5 | Bad test prompts produce misleading scores — catching them here prevents wasted optimization cycles |
+| After baseline evaluation | End of Phase 1 | You see the full scorecard before any edits are made; you can abort or narrow scope |
+| After each skill's cycle | End of each Phase 2 iteration | You review the diff and score delta for that specific skill before the system moves on |
+
+If you reject a skill's changes at the per-skill checkpoint, the system rolls back that skill to its pre-optimization state.
+
+## Sub-agent independence
+
+The agent that edits a SKILL.md is never the agent that scores it. Scoring is always delegated to an independent sub-agent with a fresh context window — no memory of the edit decisions, no incentive to justify the change it just made.
+
+This matters because an agent that rewrites a skill and then scores it in the same context will almost always rate its own output favorably. The literature on self-evaluation bias in LLMs shows consistent score inflation when the evaluator has authored the content being scored. Separating edit and score into distinct agents with no shared context eliminates this inflation.
+
+## darwin.skill vs. pure structural review
+
+| | darwin.skill | Pure structural review |
+|---|---|---|
+| **What it catches** | Formatting issues, missing workflow steps, vague instructions, and skills that produce worse output than no skill at all | Formatting issues, missing workflow steps, vague instructions |
+| **What it misses** | Skills that look imperfect but work well in practice (may over-optimize) | Skills that look perfect but actively degrade agent output |
+| **Evaluation method** | Static analysis + live sub-agent test execution | Static analysis only |
+| **Change management** | Git branch, per-commit ratchet, clean revert history | Typically manual, no version control |
+| **Human involvement** | Checkpoints after test design, baseline, and each skill | Varies; usually ad-hoc |
+| **Score target** | Quantified 100-point rubric, strictly improving | Qualitative pass/fail |
+
+<Note>
+  When a change is reverted, darwin.skill runs `git revert HEAD` — not `git reset --hard`. `git revert` creates a new commit that undoes the previous one, preserving the full history of what was tried. `git reset --hard` would destroy that record. The audit trail in `results.tsv` and the git log together give you a complete picture of every experiment, including the ones that failed.
+</Note>
